@@ -534,6 +534,109 @@ body {
   background: #64748b;
 }
 
+/* Start Screen */
+.start-screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(circle at 30% 25%, rgba(20, 34, 68, 0.92), rgba(5, 8, 16, 0.96));
+  backdrop-filter: blur(14px);
+  z-index: 8;
+}
+
+.start-card {
+  width: min(440px, 100%);
+  padding: 32px 28px;
+  border-radius: 20px;
+  background: rgba(11, 16, 29, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  box-shadow:
+    0 28px 72px rgba(0, 0, 0, 0.6),
+    0 0 40px rgba(34, 243, 255, 0.1);
+  text-align: center;
+}
+
+.start-logo {
+  width: 68px;
+  height: 68px;
+  margin-bottom: 12px;
+  filter: drop-shadow(0 0 18px rgba(34, 243, 255, 0.35));
+}
+
+.start-title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.start-subtitle {
+  margin: 8px 0 22px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.start-guide {
+  margin: 0 0 24px;
+  padding: 14px 16px;
+  list-style: none;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.start-guide li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.btn-lg {
+  padding: 12px 22px;
+  font-size: 15px;
+}
+
+.btn-install {
+  justify-content: center;
+  border-color: rgba(34, 243, 255, 0.45);
+  color: var(--neon-cyan);
+}
+
+.code-box {
+  margin: 10px auto 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--border);
+  color: var(--neon-cyan);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: left;
+  overflow-x: auto;
+}
+
+.inline-link {
+  color: var(--neon-cyan);
+  text-decoration: underline;
+}
+
 /* Loading / Error Overlay Card */
 .overlay-card {
   position: absolute;

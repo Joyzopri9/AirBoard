@@ -10,6 +10,7 @@ import { HandController } from "./handController.js";
 import { HandIdentityTracker } from "./handIdentity.js";
 import { createHandTracker } from "./handTracker.js";
 import { drawHands, getVideoCoverRect } from "./landmarkView.js";
+import { initPwa } from "./pwa.js";
 import { OneEuroFilter2D } from "./smoothing.js";
 import { StrokeStore } from "./strokeStore.js";
 import { renderStrokes } from "./strokeView.js";
@@ -35,6 +36,10 @@ const debugPanel = document.getElementById("debug-panel");
 const debugBody = document.getElementById("debug-body");
 
 const statusCard = document.getElementById("status-card");
+const startScreen = document.getElementById("start-screen");
+const startCameraBtn = document.getElementById("start-camera-btn");
+const installStartBtn = document.getElementById("install-btn-start");
+const installPanelBtn = document.getElementById("install-btn-panel");
 const cardTitle = document.getElementById("card-title");
 const cardMessage = document.getElementById("card-message");
 const cardHint = document.getElementById("card-hint");
@@ -522,5 +527,10 @@ retryBtn.addEventListener("click", () => {
 
 window.addEventListener("beforeunload", cleanup);
 
+startCameraBtn.addEventListener("click", () => {
+  startScreen.hidden = true;
+  init();
+});
+
 buildPalette();
-init();
+initPwa({ installButtons: [installStartBtn, installPanelBtn] });

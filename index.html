@@ -3,7 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#070a12" />
+    <meta
+      name="description"
+      content="Draw over your mirrored webcam feed with two-hand gestures."
+    />
     <title>AirBoard — Hand Gesture Drawing</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -24,7 +32,6 @@
           <div class="brand">
             <span class="brand-dot" aria-hidden="true"></span>
             <span class="brand-name">AirBoard</span>
-            <span class="brand-phase">Phase 3</span>
           </div>
 
           <div class="status-group" role="status" aria-live="polite">
@@ -51,7 +58,7 @@
         <div class="hud-bottom">
           <div class="status-line" id="status-line">
             <span class="status-dot" id="status-dot" aria-hidden="true"></span>
-            <span id="status-text">Initializing…</span>
+            <span id="status-text">Ready to start</span>
           </div>
           <div class="hud-right">
             <span class="hint-badge">
@@ -61,7 +68,66 @@
           </div>
         </div>
 
-        <div class="overlay-card" id="status-card">
+        <!-- Start Screen -->
+        <div class="start-screen" id="start-screen" role="dialog" aria-labelledby="start-title">
+          <div class="start-card">
+            <img src="./icons/icon.svg" alt="" class="start-logo" width="68" height="68" />
+            <h1 class="start-title" id="start-title">AirBoard</h1>
+            <p class="start-subtitle">
+              Draw over your mirrored webcam feed with hand gestures.
+            </p>
+
+            <ul class="start-guide" aria-label="Gesture guide">
+              <li>
+                <span class="legend-dot legend-draw"></span>
+                <span><strong>Index finger up</strong> — Draw neon strokes</span>
+              </li>
+              <li>
+                <span class="legend-dot legend-grab"></span>
+                <span><strong>Thumb + index pinch</strong> — Grab &amp; move</span>
+              </li>
+              <li>
+                <span class="legend-dot legend-erase"></span>
+                <span><strong>Open palm (0.5 s)</strong> — Erase strokes</span>
+              </li>
+              <li>
+                <span class="legend-dot legend-idle"></span>
+                <span><strong>Two hands</strong> — Track &amp; draw independently</span>
+              </li>
+            </ul>
+
+            <div class="start-actions">
+              <button type="button" class="btn btn-primary btn-lg" id="start-camera-btn">
+                Start camera
+              </button>
+              <button type="button" class="btn btn-lg" id="install-btn-start" hidden>
+                Install app
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- file:// warning (shown by inline classic script before ES modules load) -->
+        <div class="overlay-card is-error" id="file-warning" hidden role="alert">
+          <h1 class="card-title">Open AirBoard from a local server</h1>
+          <p class="card-message">
+            Browsers block ES modules, service workers, and webcam access when an HTML file is opened directly from <code>file://</code>.
+          </p>
+          <p class="card-hint">
+            Run one of these in the AirBoard folder, then open <code>http://localhost:8080</code>:
+          </p>
+          <pre class="code-box">npx --yes serve -l 8080 .
+python -m http.server 8080</pre>
+          <p class="card-hint">
+            Or use the live app at
+            <a class="inline-link" href="https://joyzopri9.github.io/AirBoard/"
+              >https://joyzopri9.github.io/AirBoard/</a
+            >.
+          </p>
+        </div>
+
+        <!-- Loading / Error Overlay Card -->
+        <div class="overlay-card" id="status-card" hidden>
           <h1 class="card-title" id="card-title">Starting AirBoard</h1>
           <p class="card-message" id="card-message">
             Requesting camera access and loading the MediaPipe hand-tracking model…
@@ -119,6 +185,9 @@
             <button type="button" class="btn btn-block btn-danger" id="clear-btn">
               Clear <span class="btn-key">C</span>
             </button>
+            <button type="button" class="btn btn-block btn-install" id="install-btn-panel" hidden>
+              Install app
+            </button>
           </div>
         </section>
 
@@ -134,6 +203,15 @@
       </aside>
     </main>
 
+    <script>
+      if (window.location.protocol === "file:") {
+        document.getElementById("start-screen").hidden = true;
+        document.getElementById("status-card").hidden = true;
+        document.getElementById("file-warning").hidden = false;
+        document.getElementById("status-text").textContent = "Server required (file:// blocked)";
+        document.getElementById("status-dot").classList.add("error");
+      }
+    </script>
     <script type="module" src="./js/main.js"></script>
   </body>
 </html>
