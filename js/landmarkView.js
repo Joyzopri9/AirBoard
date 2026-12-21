@@ -60,8 +60,8 @@ export function resizeCanvasToDisplaySize(canvas) {
   return { width, height, dpr };
 }
 
-function drawSingleHand(ctx, hand, rect) {
-  const { landmarks, color, mode, cursorPoint } = hand;
+function drawSingleHand(ctx, hand, rect, showDebug) {
+  const { landmarks, color, mode, cursorPoint, labelShort } = hand;
   const isDrawing = mode === MODE.DRAW;
   const points = landmarks.map((lm) => mapLandmarkToCanvas(lm, rect));
 
@@ -74,7 +74,7 @@ function drawSingleHand(ctx, hand, rect) {
   ctx.strokeStyle = color;
   ctx.lineWidth = isDrawing ? 2.6 : 2;
   ctx.shadowColor = color;
-  ctx.shadowBlur = isDrawing ? 12 : 7;
+  ctx.shadowBlur = isDrawing ? 10 : 5;
 
   ctx.beginPath();
   for (const [startIdx, endIdx] of HAND_CONNECTIONS) {
@@ -113,7 +113,7 @@ function drawSingleHand(ctx, hand, rect) {
   ctx.strokeStyle = isDrawing ? "#ffffff" : color;
   ctx.lineWidth = isDrawing ? 2.5 : 2;
   ctx.shadowColor = color;
-  ctx.shadowBlur = isDrawing ? 20 : 12;
+  ctx.shadowBlur = isDrawing ? 16 : 9;
   ctx.stroke();
 
   if (isDrawing) {
@@ -123,10 +123,18 @@ function drawSingleHand(ctx, hand, rect) {
     ctx.fill();
   }
 
+  if (showDebug && labelShort) {
+    const wrist = points[LANDMARK.WRIST];
+    ctx.shadowBlur = 0;
+    ctx.font = "700 12px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = color;
+    ctx.fillText(labelShort, wrist.x + 10, wrist.y + 4);
+  }
+
   ctx.restore();
 }
 
-export function drawHands(ctx, hands, videoEl, canvas) {
+export function drawHands(ctx, hands, videoEl, canvas, options = {}) {
   const { width, height, dpr } = resizeCanvasToDisplaySize(canvas);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
@@ -143,6 +151,6 @@ export function drawHands(ctx, hands, videoEl, canvas) {
   );
 
   for (const hand of hands) {
-    drawSingleHand(ctx, hand, rect);
+    drawSingleHand(ctx, hand, rect, Boolean(options.showDebug));
   }
 }

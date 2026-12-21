@@ -84,11 +84,11 @@ class HandTracker {
 
   detect(videoEl, nowMs) {
     if (!this.landmarker || videoEl.readyState < 2) {
-      return this.lastDetections;
+      return { detections: this.lastDetections, isNewFrame: false };
     }
 
     if (videoEl.currentTime === this.lastVideoTime) {
-      return this.lastDetections;
+      return { detections: this.lastDetections, isNewFrame: false };
     }
 
     this.lastVideoTime = videoEl.currentTime;
@@ -104,7 +104,7 @@ class HandTracker {
       handedness: handednessList[i]?.[0]?.categoryName ?? null,
     }));
 
-    return this.lastDetections;
+    return { detections: this.lastDetections, isNewFrame: true };
   }
 
   close() {

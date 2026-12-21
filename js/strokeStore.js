@@ -55,12 +55,32 @@ export class StrokeStore {
     return null;
   }
 
+  /**
+   * Pulls a recently finished stroke back into active drawing to bridge
+   * brief tracking or gesture dropouts.
+   */
+  resumeStroke(handId, stroke) {
+    const idx = this.strokes.indexOf(stroke);
+    if (idx === -1) return false;
+    this.strokes.splice(idx, 1);
+    this.activeByHand.set(handId, stroke);
+    return true;
+  }
+
   hasActiveStroke(handId) {
     return this.activeByHand.has(handId);
   }
 
   getActiveStroke(handId) {
     return this.activeByHand.get(handId) ?? null;
+  }
+
+  getCommittedStrokes() {
+    return this.strokes;
+  }
+
+  getActiveStrokes() {
+    return [...this.activeByHand.values()];
   }
 
   getRenderableStrokes() {

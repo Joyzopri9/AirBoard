@@ -10,119 +10,102 @@ function dist(a, b) {
 }
 
 /**
- * Hand size scale (wrist to middle-finger MCP) used to normalize
- * distance thresholds (such as pinch in Phase 3) across camera depths.
+ * Interior joint angle at vertex `b` in degrees (0..180).
+ * Scale- and rotation-invariant across hand tilts.
+ */
+export function jointAngleDeg(a, b, c) {
+  const abx = a.x - b.x;
+  const aby = a.y - b.y;
+  const cbx = c.x - b.x;
+  const cby = c.y - b.y;
+  const mag = Math.hypot(abx, aby) * Math.hypot(cbx, cby);
+  if (mag < 1e-6) return 0;
+  const cos = Math.max(-1, Math.min(1, (abx * cbx + aby * cby) / mag));
+  return (Math.acos(cos) * 180) / Math.PI;
+}
+
+/**
+ * Hand size reference (wrist to middle-finger MCP) used to scale
+ * distance thresholds across camera depths.
  */
 export function getHandScale(landmarks) {
   return Math.max(dist(landmarks[LANDMARK.WRIST], landmarks[LANDMARK.MIDDLE_MCP]), 0.001);
 }
 
-function isFingerExtended(landmarks, mcpIdx, pipIdx, tipIdx) {
+export function getFingerMetrics(landmarks, mcpIdx, pipIdx, dipIdx, tipIdx) {
+  const scale = getHandScale(landmarks);
   const wrist = landmarks[LANDMARK.WRIST];
   const mcp = landmarks[mcpIdx];
   const pip = landmarks[pipIdx];
+  const dip = landmarks[dipIdx];
   const tip = landmarks[tipIdx];
 
-  return (
-    dist(tip, wrist) > dist(pip, wrist) * 1.12 &&
-    dist(tip, mcp) > dist(pip, mcp) * 1.3
-  );
-}
+  const tipToWrist = dist(tip, wrist);
+  const pipToWrist = dist(pip, wrist);
+  const mcpDist = dist(tip, mcp) / scale;
+  const extRatio = tipToWrist / Math.max(pipToWrist, 0.001);
+  const pipAngle = jointAngleDeg(mcp, pip, dip);
+  const dipAngle = jointAngleDeg(pip, dip, tip);
 
-function isFingerCurled(landmarks, mcpIdx, pipIdx, tipIdx) {
-  const wrist = landmarks[LANDMARK.WRIST];
-  const mcp = landmarks[mcpIdx];
-  const pip = landmarks[pipIdx];
-  const tip = landmarks[tipIdx];
-
-  return (
-    dist(tip, wrist) < dist(pip, wrist) * 1.12 ||
-    dist(tip, mcp) < dist(pip, mcp) * 1.35
-  );
+  return { pipAngle, dipAngle, extRatio, mcpDist, scale };
 }
 
 /**
- * Phase 2 gesture classifier:
- * - Only index finger up -> DRAW
- * - Anything else -> IDLE
+ * Classifies "only index finger up" using joint angles + hand-size-normalized
+ * distances with hysteresis (separate start vs stop thresholds).
  */
-export function classifyGesture(landmarks) {
+export function classifyGesture(landmarks, currentMode = MODE.IDLE) {
   if (!landmarks || landmarks.length < 21) {
-    return MODE.IDLE;
+    return { mode: MODE.IDLE, metrics: null };
   }
 
-  const indexUp = isFingerExtended(
+  const g = CONFIG.gesture;
+  const index = getFingerMetrics(
     landmarks,
     LANDMARK.INDEX_MCP,
     LANDMARK.INDEX_PIP,
+    LANDMARK.INDEX_DIP,
     LANDMARK.INDEX_TIP
   );
-  const middleCurled = isFingerCurled(
+  const middle = getFingerMetrics(
     landmarks,
     LANDMARK.MIDDLE_MCP,
     LANDMARK.MIDDLE_PIP,
+    LANDMARK.MIDDLE_DIP,
     LANDMARK.MIDDLE_TIP
   );
-  const ringCurled = isFingerCurled(
+  const ring = getFingerMetrics(
     landmarks,
     LANDMARK.RING_MCP,
     LANDMARK.RING_PIP,
+    LANDMARK.RING_DIP,
     LANDMARK.RING_TIP
   );
-  const pinkyCurled = isFingerCurled(
+  const pinky = getFingerMetrics(
     landmarks,
     LANDMARK.PINKY_MCP,
     LANDMARK.PINKY_PIP,
+    LANDMARK.PINKY_DIP,
     LANDMARK.PINKY_TIP
   );
 
-  if (indexUp && middleCurled && ringCurled && pinkyCurled) {
-    return MODE.DRAW;
-  }
-  return MODE.IDLE;
-}
+  const isContinuingDraw = currentMode === MODE.DRAW;
 
-/**
- * Requires a candidate gesture to persist for a few frames before switching,
- * preventing jittery mode flips and accidental stroke breaks.
- */
-export class GestureDebouncer {
-  constructor(options = {}) {
-    this.enterHoldFrames = options.enterHoldFrames ?? CONFIG.gesture.enterHoldFrames;
-    this.exitHoldFrames = options.exitHoldFrames ?? CONFIG.gesture.exitHoldFrames;
-    this.mode = MODE.IDLE;
-    this.candidate = MODE.IDLE;
-    this.candidateFrames = 0;
-  }
+  const indexUp = isContinuingDraw
+    ? index.pipAngle >= g.indexStopPipDeg &&
+      index.extRatio >= g.indexStopExtRatio &&
+      index.mcpDist >= g.indexStopMcpDistScale
+    : index.pipAngle >= g.indexStartPipDeg &&
+      index.extRatio >= g.indexStartExtRatio &&
+      index.mcpDist >= g.indexStartMcpDistScale;
 
-  update(rawMode) {
-    if (rawMode === this.mode) {
-      this.candidate = this.mode;
-      this.candidateFrames = 0;
-      return this.mode;
-    }
+  const maxOtherAngle = isContinuingDraw ? g.otherStopMaxPipDeg : g.otherStartMaxPipDeg;
+  const maxOtherExt = isContinuingDraw ? g.otherStopMaxExtRatio : g.otherStartMaxExtRatio;
 
-    if (rawMode !== this.candidate) {
-      this.candidate = rawMode;
-      this.candidateFrames = 1;
-    } else {
-      this.candidateFrames += 1;
-    }
+  const othersNotExtended = [middle, ring, pinky].every(
+    (f) => f.pipAngle < maxOtherAngle || f.extRatio < maxOtherExt
+  );
 
-    const requiredFrames =
-      this.candidate === MODE.IDLE ? this.exitHoldFrames : this.enterHoldFrames;
-
-    if (this.candidateFrames >= requiredFrames) {
-      this.mode = this.candidate;
-      this.candidateFrames = 0;
-    }
-
-    return this.mode;
-  }
-
-  reset() {
-    this.mode = MODE.IDLE;
-    this.candidate = MODE.IDLE;
-    this.candidateFrames = 0;
-  }
+  const mode = indexUp && othersNotExtended ? MODE.DRAW : MODE.IDLE;
+  return { mode, metrics: { index, middle, ring, pinky } };
 }

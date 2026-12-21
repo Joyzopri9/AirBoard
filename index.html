@@ -16,14 +16,15 @@
           playsinline
           muted
         ></video>
-        <canvas id="draw-canvas" class="overlay-canvas"></canvas>
+        <canvas id="static-canvas" class="overlay-canvas"></canvas>
+        <canvas id="active-canvas" class="overlay-canvas"></canvas>
         <canvas id="landmark-canvas" class="overlay-canvas"></canvas>
 
         <header class="hud-top">
           <div class="brand">
             <span class="brand-dot" aria-hidden="true"></span>
             <span class="brand-name">AirBoard</span>
-            <span class="brand-phase">Phase 2</span>
+            <span class="brand-phase">Phase 2 (Fixed)</span>
           </div>
 
           <div class="status-group" role="status" aria-live="polite">
@@ -39,13 +40,23 @@
           </div>
         </header>
 
+        <aside class="debug-panel" id="debug-panel" hidden aria-label="Debug diagnostics">
+          <div class="debug-header">
+            <span>Debug HUD</span>
+            <span class="debug-sub">Press D to hide</span>
+          </div>
+          <pre class="debug-body" id="debug-body"></pre>
+        </aside>
+
         <div class="hud-bottom">
           <div class="status-line" id="status-line">
             <span class="status-dot" id="status-dot" aria-hidden="true"></span>
             <span id="status-text">Initializing…</span>
           </div>
           <div class="hud-right">
-            <span class="hint-badge">Index up: draw · Press <kbd>C</kbd> to clear</span>
+            <span class="hint-badge">
+              Index up: draw · <kbd>C</kbd> clear · <kbd>D</kbd> debug
+            </span>
             <span class="delegate-badge" id="delegate-badge" hidden></span>
           </div>
         </div>

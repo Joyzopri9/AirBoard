@@ -1,36 +1,97 @@
 import { CONFIG } from "./config.js";
 
-/**
- * Velocity-aware exponential moving average for 2D normalized coordinates.
- * Smooths slow jitter heavily while staying responsive during fast strokes.
- */
-export class PointSmoother {
-  constructor(options = {}) {
-    this.minAlpha = options.minAlpha ?? CONFIG.smoothing.minAlpha;
-    this.maxAlpha = options.maxAlpha ?? CONFIG.smoothing.maxAlpha;
-    this.speedScale = options.speedScale ?? CONFIG.smoothing.speedScale;
-    this.current = null;
+class LowPassFilter {
+  constructor() {
+    this.initialized = false;
+    this.y = 0;
   }
 
-  update(point) {
-    if (!this.current) {
-      this.current = { x: point.x, y: point.y };
-      return { ...this.current };
+  filter(value, alpha) {
+    if (!this.initialized) {
+      this.initialized = true;
+      this.y = value;
+      return value;
     }
+    this.y = alpha * value + (1 - alpha) * this.y;
+    return this.y;
+  }
 
-    const delta = Math.hypot(point.x - this.current.x, point.y - this.current.y);
-    const t = Math.min(delta / this.speedScale, 1);
-    const alpha = this.minAlpha + (this.maxAlpha - this.minAlpha) * t;
+  last() {
+    return this.y;
+  }
 
-    this.current = {
-      x: this.current.x + (point.x - this.current.x) * alpha,
-      y: this.current.y + (point.y - this.current.y) * alpha,
-    };
-
-    return { ...this.current };
+  hasValue() {
+    return this.initialized;
   }
 
   reset() {
-    this.current = null;
+    this.initialized = false;
+    this.y = 0;
+  }
+}
+
+function smoothingFactor(dt, cutoffHz) {
+  const r = 2 * Math.PI * cutoffHz * dt;
+  return r / (r + 1);
+}
+
+class OneEuroAxis {
+  constructor(minCutoff, beta, dCutoff) {
+    this.minCutoff = minCutoff;
+    this.beta = beta;
+    this.dCutoff = dCutoff;
+    this.xFilter = new LowPassFilter();
+    this.dxFilter = new LowPassFilter();
+  }
+
+  filter(value, dt) {
+    if (!this.xFilter.hasValue()) {
+      return this.xFilter.filter(value, 1);
+    }
+
+    const dx = (value - this.xFilter.last()) / dt;
+    const edx = this.dxFilter.filter(dx, smoothingFactor(dt, this.dCutoff));
+    const cutoff = this.minCutoff + this.beta * Math.abs(edx);
+    return this.xFilter.filter(value, smoothingFactor(dt, cutoff));
+  }
+
+  reset() {
+    this.xFilter.reset();
+    this.dxFilter.reset();
+  }
+}
+
+/**
+ * 2D One Euro Filter (Casiez, Roussel, Vogel 2012) for smooth, low-lag
+ * fingertip tracking across varying speeds and frame rates.
+ */
+export class OneEuroFilter2D {
+  constructor(options = {}) {
+    const minCutoff = options.minCutoff ?? CONFIG.smoothing.minCutoff;
+    const beta = options.beta ?? CONFIG.smoothing.beta;
+    const dCutoff = options.dCutoff ?? CONFIG.smoothing.dCutoff;
+    this.x = new OneEuroAxis(minCutoff, beta, dCutoff);
+    this.y = new OneEuroAxis(minCutoff, beta, dCutoff);
+    this.lastTimeMs = null;
+  }
+
+  update(point, nowMs = performance.now()) {
+    let dt = 1 / 30;
+    if (this.lastTimeMs !== null) {
+      dt = (nowMs - this.lastTimeMs) / 1000;
+      dt = Math.min(Math.max(dt, 1 / 120), 1 / 10);
+    }
+    this.lastTimeMs = nowMs;
+
+    return {
+      x: this.x.filter(point.x, dt),
+      y: this.y.filter(point.y, dt),
+    };
+  }
+
+  reset() {
+    this.x.reset();
+    this.y.reset();
+    this.lastTimeMs = null;
   }
 }
