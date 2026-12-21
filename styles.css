@@ -6,6 +6,7 @@
   --text: #eef4ff;
   --text-muted: #98a6bd;
   --neon-cyan: #22f3ff;
+  --neon-magenta: #ff44e3;
   --neon-green: #38f59f;
   --neon-amber: #ffbe3b;
   --neon-red: #ff5c7a;
@@ -78,7 +79,8 @@ body {
 }
 
 .brand,
-.status-group {
+.status-group,
+.hud-right {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -114,6 +116,9 @@ body {
 }
 
 .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   padding: 7px 12px;
   border-radius: 999px;
   font-size: 12px;
@@ -121,22 +126,55 @@ body {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   background: var(--surface);
-  border: 1px solid rgba(34, 243, 255, 0.45);
-  color: var(--neon-cyan);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
   backdrop-filter: blur(12px);
-  box-shadow: 0 0 16px rgba(34, 243, 255, 0.16);
+  transition: border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+}
+
+.hand-pill[data-hand="0"] {
+  --hand-color: var(--neon-cyan);
+}
+
+.hand-pill[data-hand="1"] {
+  --hand-color: var(--neon-magenta);
+}
+
+.hand-pill.is-tracked {
+  color: var(--text);
+  border-color: rgba(148, 163, 184, 0.4);
+}
+
+.hand-pill.is-tracked .pill-dot {
+  background: var(--hand-color);
+  opacity: 1;
+  box-shadow: 0 0 8px var(--hand-color);
+}
+
+.hand-pill.is-drawing {
+  color: #ffffff;
+  border-color: var(--hand-color);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--hand-color) 40%, transparent);
+}
+
+.hand-pill.is-drawing .pill-dot {
+  background: var(--hand-color);
+  opacity: 1;
+  box-shadow: 0 0 12px var(--hand-color);
 }
 
 .pill-muted {
   color: var(--text-muted);
   border-color: var(--border);
   box-shadow: none;
-}
-
-.pill-active {
-  color: var(--neon-green);
-  border-color: rgba(56, 245, 159, 0.55);
-  box-shadow: 0 0 16px rgba(56, 245, 159, 0.2);
 }
 
 /* Bottom HUD */
@@ -154,7 +192,8 @@ body {
 }
 
 .status-line,
-.delegate-badge {
+.delegate-badge,
+.hint-badge {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -165,6 +204,22 @@ body {
   border: 1px solid var(--border);
   backdrop-filter: blur(12px);
   color: var(--text);
+}
+
+.hint-badge {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.hint-badge kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 5px;
+  padding: 1px 5px;
 }
 
 .delegate-badge {
@@ -207,10 +262,6 @@ body {
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
   z-index: 5;
   text-align: center;
-}
-
-.overlay-card[hidden] {
-  display: none;
 }
 
 .overlay-card.is-error {

@@ -1,12 +1,27 @@
 import { startCamera, stopCamera } from "./camera.js";
+import { CONFIG, HAND_COLORS, LANDMARK } from "./config.js";
+import { classifyGesture, GestureDebouncer, MODE } from "./gestures.js";
+import { HandIdentityTracker } from "./handIdentity.js";
 import { createHandTracker } from "./handTracker.js";
-import { drawLandmarks } from "./landmarkView.js";
+import { drawHands, getVideoCoverRect } from "./landmarkView.js";
+import { PointSmoother } from "./smoothing.js";
+import { StrokeStore } from "./strokeStore.js";
+import { renderStrokes } from "./strokeView.js";
 
 const videoEl = document.getElementById("webcam");
-const canvasEl = document.getElementById("landmark-canvas");
-const ctx = canvasEl.getContext("2d");
+const drawCanvas = document.getElementById("draw-canvas");
+const drawCtx = drawCanvas.getContext("2d");
+const landmarkCanvas = document.getElementById("landmark-canvas");
+const landmarkCtx = landmarkCanvas.getContext("2d");
 
-const handPill = document.getElementById("hand-pill");
+const handPills = HAND_COLORS.map((meta) => {
+  const el = document.getElementById(`hand-${meta.id}-pill`);
+  return {
+    meta,
+    el,
+    labelEl: el.querySelector(".pill-label"),
+  };
+});
 const fpsPill = document.getElementById("fps-pill");
 const statusDot = document.getElementById("status-dot");
 const statusText = document.getElementById("status-text");
@@ -18,8 +33,21 @@ const cardMessage = document.getElementById("card-message");
 const cardHint = document.getElementById("card-hint");
 const retryBtn = document.getElementById("retry-btn");
 
+const identityTracker = new HandIdentityTracker();
+const strokeStore = new StrokeStore();
+
+const handStates = HAND_COLORS.map((meta) => ({
+  id: meta.id,
+  color: meta.color,
+  debouncer: new GestureDebouncer(),
+  smoother: new PointSmoother(),
+  present: false,
+  mode: MODE.IDLE,
+}));
+
 let tracker = null;
 let rafId = null;
+let strokesDirty = true;
 let frameCount = 0;
 let fpsWindowStart = performance.now();
 
@@ -55,16 +83,121 @@ function updateFps(nowMs) {
   }
 }
 
-function updateHandStatus(hasHand) {
-  handPill.textContent = hasHand ? "Hand tracked" : "No hand";
-  handPill.classList.toggle("pill-active", hasHand);
-  handPill.classList.toggle("pill-muted", !hasHand);
+function updateHandHud() {
+  for (const pill of handPills) {
+    const state = handStates[pill.meta.id];
+    const modeText = state.mode === MODE.DRAW ? "DRAWING" : "IDLE";
+    pill.labelEl.textContent = state.present
+      ? `${pill.meta.short}: ${modeText}`
+      : `${pill.meta.short}: --`;
+    pill.el.classList.toggle("is-tracked", state.present);
+    pill.el.classList.toggle("is-drawing", state.present && state.mode === MODE.DRAW);
+  }
+}
+
+function getMinDistNorm() {
+  const rect = getVideoCoverRect(
+    videoEl.videoWidth,
+    videoEl.videoHeight,
+    drawCanvas.clientWidth,
+    drawCanvas.clientHeight
+  );
+  return CONFIG.stroke.minPointDistancePx / Math.max(rect.drawW, rect.drawH, 1);
+}
+
+function resetAllHands() {
+  identityTracker.reset();
+  for (const state of handStates) {
+    state.debouncer.reset();
+    state.smoother.reset();
+    state.present = false;
+    state.mode = MODE.IDLE;
+    if (strokeStore.endStroke(state.id)) {
+      strokesDirty = true;
+    }
+  }
+}
+
+function clearCanvas() {
+  strokeStore.clear();
+  for (const state of handStates) {
+    state.debouncer.reset();
+    state.mode = MODE.IDLE;
+  }
+  strokesDirty = true;
+  renderStrokes(drawCtx, strokeStore.getRenderableStrokes(), videoEl, drawCanvas);
+  updateHandHud();
+}
+
+function processHands(rawDetections, nowMs) {
+  const trackedHands = identityTracker.assign(rawDetections, nowMs);
+  const seenIds = new Set();
+  const minDistNorm = getMinDistNorm();
+  const renderHands = [];
+
+  for (const hand of trackedHands) {
+    seenIds.add(hand.handId);
+    const state = handStates[hand.handId];
+    state.present = true;
+
+    const rawTip = hand.landmarks[LANDMARK.INDEX_TIP];
+    const cursorPoint = state.smoother.update({ x: 1 - rawTip.x, y: rawTip.y });
+    const rawMode = classifyGesture(hand.landmarks);
+    const mode = state.debouncer.update(rawMode);
+    const prevMode = state.mode;
+    state.mode = mode;
+
+    if (mode === MODE.DRAW) {
+      if (prevMode !== MODE.DRAW || !strokeStore.hasActiveStroke(hand.handId)) {
+        strokeStore.startStroke(hand.handId, cursorPoint, {
+          color: state.color,
+          size: CONFIG.stroke.defaultSize,
+        });
+        strokesDirty = true;
+      } else if (strokeStore.appendPoint(hand.handId, cursorPoint, minDistNorm)) {
+        strokesDirty = true;
+      }
+    } else if (strokeStore.hasActiveStroke(hand.handId)) {
+      strokeStore.endStroke(hand.handId);
+      strokesDirty = true;
+    }
+
+    renderHands.push({
+      landmarks: hand.landmarks,
+      color: hand.color,
+      mode,
+      cursorPoint,
+    });
+  }
+
+  // Handle hands that disappeared without touching the other hand's state
+  for (const state of handStates) {
+    if (!seenIds.has(state.id)) {
+      if (strokeStore.hasActiveStroke(state.id)) {
+        strokeStore.endStroke(state.id);
+        strokesDirty = true;
+      }
+      state.present = false;
+      state.mode = MODE.IDLE;
+      state.debouncer.reset();
+      state.smoother.reset();
+    }
+  }
+
+  return renderHands;
 }
 
 function loop(nowMs) {
-  const landmarks = tracker?.detect(videoEl, nowMs) ?? null;
-  drawLandmarks(ctx, landmarks, videoEl, canvasEl);
-  updateHandStatus(Boolean(landmarks));
+  const rawDetections = tracker?.detect(videoEl, nowMs) ?? [];
+  const renderHands = processHands(rawDetections, nowMs);
+
+  if (strokesDirty) {
+    renderStrokes(drawCtx, strokeStore.getRenderableStrokes(), videoEl, drawCanvas);
+    strokesDirty = false;
+  }
+
+  drawHands(landmarkCtx, renderHands, videoEl, landmarkCanvas);
+  updateHandHud();
   updateFps(nowMs);
   rafId = requestAnimationFrame(loop);
 }
@@ -74,6 +207,7 @@ function cleanup() {
     cancelAnimationFrame(rafId);
     rafId = null;
   }
+  resetAllHands();
   tracker?.close();
   tracker = null;
   stopCamera(videoEl);
@@ -83,7 +217,7 @@ async function init() {
   cleanup();
   delegateBadge.hidden = true;
   fpsPill.textContent = "-- fps";
-  updateHandStatus(false);
+  updateHandHud();
 
   showCard(
     "Starting AirBoard",
@@ -121,13 +255,26 @@ async function init() {
 
   delegateBadge.textContent = `${tracker.delegate} delegate`;
   delegateBadge.hidden = false;
-  setStatus("Ready — show one hand to the camera", "ready");
+  setStatus("Ready — raise one or two hands (index finger up to draw)", "ready");
   hideCard();
 
+  strokesDirty = true;
   frameCount = 0;
   fpsWindowStart = performance.now();
   rafId = requestAnimationFrame(loop);
 }
+
+window.addEventListener("keydown", (event) => {
+  const tag = event.target?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || event.repeat) return;
+  if (event.key === "c" || event.key === "C") {
+    clearCanvas();
+  }
+});
+
+window.addEventListener("resize", () => {
+  strokesDirty = true;
+});
 
 retryBtn.addEventListener("click", () => {
   init();

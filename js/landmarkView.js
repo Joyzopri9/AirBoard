@@ -1,4 +1,5 @@
 import { HAND_CONNECTIONS, LANDMARK } from "./config.js";
+import { MODE } from "./gestures.js";
 
 /**
  * Computes the drawn rectangle of an `object-fit: cover` video inside a stage box
@@ -37,6 +38,13 @@ export function mapLandmarkToCanvas(lm, rect) {
   };
 }
 
+export function mapMirroredPointToCanvas(point, rect) {
+  return {
+    x: rect.offsetX + point.x * rect.drawW,
+    y: rect.offsetY + point.y * rect.drawH,
+  };
+}
+
 export function resizeCanvasToDisplaySize(canvas) {
   const dpr = window.devicePixelRatio || 1;
   const width = canvas.clientWidth;
@@ -52,31 +60,21 @@ export function resizeCanvasToDisplaySize(canvas) {
   return { width, height, dpr };
 }
 
-export function drawLandmarks(ctx, landmarks, videoEl, canvas, color = "#22f3ff") {
-  const { width, height, dpr } = resizeCanvasToDisplaySize(canvas);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
-
-  if (!landmarks) {
-    return;
-  }
-
-  const rect = getVideoCoverRect(
-    videoEl.videoWidth,
-    videoEl.videoHeight,
-    width,
-    height
-  );
+function drawSingleHand(ctx, hand, rect) {
+  const { landmarks, color, mode, cursorPoint } = hand;
+  const isDrawing = mode === MODE.DRAW;
   const points = landmarks.map((lm) => mapLandmarkToCanvas(lm, rect));
 
-  // Glowing hand skeleton lines
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
+
+  // Skeleton bones
+  ctx.globalAlpha = isDrawing ? 0.9 : 0.62;
   ctx.strokeStyle = color;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = isDrawing ? 2.6 : 2;
   ctx.shadowColor = color;
-  ctx.shadowBlur = 12;
+  ctx.shadowBlur = isDrawing ? 12 : 7;
 
   ctx.beginPath();
   for (const [startIdx, endIdx] of HAND_CONNECTIONS) {
@@ -88,6 +86,7 @@ export function drawLandmarks(ctx, landmarks, videoEl, canvas, color = "#22f3ff"
   ctx.stroke();
 
   // Landmark dots
+  ctx.shadowBlur = 0;
   for (let i = 0; i < points.length; i++) {
     const p = points[i];
     const isTip =
@@ -98,20 +97,52 @@ export function drawLandmarks(ctx, landmarks, videoEl, canvas, color = "#22f3ff"
       i === LANDMARK.PINKY_TIP;
 
     ctx.beginPath();
-    ctx.arc(p.x, p.y, isTip ? 5 : 3, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, isTip ? 4.5 : 2.6, 0, Math.PI * 2);
     ctx.fillStyle = isTip ? "#ffffff" : color;
     ctx.fill();
   }
 
-  // Emphasized index fingertip reticle
-  const indexTip = points[LANDMARK.INDEX_TIP];
+  // Smoothed index fingertip reticle
+  ctx.globalAlpha = 1;
+  const tip = cursorPoint
+    ? mapMirroredPointToCanvas(cursorPoint, rect)
+    : points[LANDMARK.INDEX_TIP];
+
   ctx.beginPath();
-  ctx.arc(indexTip.x, indexTip.y, 12, 0, Math.PI * 2);
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 2;
+  ctx.arc(tip.x, tip.y, isDrawing ? 11 : 13, 0, Math.PI * 2);
+  ctx.strokeStyle = isDrawing ? "#ffffff" : color;
+  ctx.lineWidth = isDrawing ? 2.5 : 2;
   ctx.shadowColor = color;
-  ctx.shadowBlur = 16;
+  ctx.shadowBlur = isDrawing ? 20 : 12;
   ctx.stroke();
 
+  if (isDrawing) {
+    ctx.beginPath();
+    ctx.arc(tip.x, tip.y, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
   ctx.restore();
+}
+
+export function drawHands(ctx, hands, videoEl, canvas) {
+  const { width, height, dpr } = resizeCanvasToDisplaySize(canvas);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+
+  if (!hands || hands.length === 0) {
+    return;
+  }
+
+  const rect = getVideoCoverRect(
+    videoEl.videoWidth,
+    videoEl.videoHeight,
+    width,
+    height
+  );
+
+  for (const hand of hands) {
+    drawSingleHand(ctx, hand, rect);
+  }
 }

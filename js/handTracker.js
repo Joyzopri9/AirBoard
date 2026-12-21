@@ -79,16 +79,16 @@ class HandTracker {
     this.delegate = delegate;
     this.lastVideoTime = -1;
     this.lastTimestampMs = 0;
-    this.lastLandmarks = null;
+    this.lastDetections = [];
   }
 
   detect(videoEl, nowMs) {
     if (!this.landmarker || videoEl.readyState < 2) {
-      return this.lastLandmarks;
+      return this.lastDetections;
     }
 
     if (videoEl.currentTime === this.lastVideoTime) {
-      return this.lastLandmarks;
+      return this.lastDetections;
     }
 
     this.lastVideoTime = videoEl.currentTime;
@@ -96,8 +96,15 @@ class HandTracker {
     this.lastTimestampMs = timestampMs;
 
     const result = this.landmarker.detectForVideo(videoEl, timestampMs);
-    this.lastLandmarks = result.landmarks?.[0] ?? null;
-    return this.lastLandmarks;
+    const landmarksList = result.landmarks ?? [];
+    const handednessList = result.handedness ?? [];
+
+    this.lastDetections = landmarksList.map((landmarks, i) => ({
+      landmarks,
+      handedness: handednessList[i]?.[0]?.categoryName ?? null,
+    }));
+
+    return this.lastDetections;
   }
 
   close() {

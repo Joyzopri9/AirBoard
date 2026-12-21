@@ -16,18 +16,25 @@
           playsinline
           muted
         ></video>
+        <canvas id="draw-canvas" class="overlay-canvas"></canvas>
         <canvas id="landmark-canvas" class="overlay-canvas"></canvas>
 
         <header class="hud-top">
           <div class="brand">
             <span class="brand-dot" aria-hidden="true"></span>
             <span class="brand-name">AirBoard</span>
-            <span class="brand-phase">Phase 1</span>
+            <span class="brand-phase">Phase 2</span>
           </div>
 
           <div class="status-group" role="status" aria-live="polite">
-            <span class="pill" id="mode-pill">IDLE</span>
-            <span class="pill pill-muted" id="hand-pill">No hand</span>
+            <span class="pill hand-pill" id="hand-0-pill" data-hand="0">
+              <span class="pill-dot" aria-hidden="true"></span>
+              <span class="pill-label">H1: --</span>
+            </span>
+            <span class="pill hand-pill" id="hand-1-pill" data-hand="1">
+              <span class="pill-dot" aria-hidden="true"></span>
+              <span class="pill-label">H2: --</span>
+            </span>
             <span class="pill pill-muted" id="fps-pill">-- fps</span>
           </div>
         </header>
@@ -37,7 +44,10 @@
             <span class="status-dot" id="status-dot" aria-hidden="true"></span>
             <span id="status-text">Initializing…</span>
           </div>
-          <span class="delegate-badge" id="delegate-badge" hidden></span>
+          <div class="hud-right">
+            <span class="hint-badge">Index up: draw · Press <kbd>C</kbd> to clear</span>
+            <span class="delegate-badge" id="delegate-badge" hidden></span>
+          </div>
         </div>
 
         <div class="overlay-card" id="status-card">

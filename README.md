@@ -24,28 +24,41 @@ python -m http.server 8080
 
 Then open **http://localhost:8080** in Chrome, Edge, or Firefox and allow webcam access.
 
+## Controls (Phase 2)
+
+- **Two-hand independent tracking (`numHands: 2`)**: Hand 1 draws in neon cyan, Hand 2 draws in neon magenta.
+- **Only index finger up**: draw along your fingertip path.
+- **Any other pose**: idle (ends that hand's current stroke without affecting the other hand).
+- **Press `C`**: clear the canvas.
+
 ## Tech details
 
 - **MediaPipe Tasks Vision**: `@mediapipe/tasks-vision@0.10.32` (pinned, loaded from jsDelivr)
 - **Model**: `hand_landmarker.task` (float16, official Google Storage URL)
-- **Single-hand tracking**: `numHands: 1` with automatic GPU → CPU delegate fallback
-- **Mirrored alignment**: landmarks use the exact `object-fit: cover` crop rectangle so dots stay aligned with your fingers at any window size.
+- **Stable hand identity**: matches hands frame-to-frame using handedness plus nearest wrist position so strokes never jump across hands.
+- **Smooth neon rendering**: velocity-aware EMA fingertip smoothing, multi-frame gesture debouncing, and dual-pass quadratic Bézier glow strokes stored as structured data.
+- **Mirrored alignment**: landmarks and strokes use the exact `object-fit: cover` crop rectangle so everything stays aligned at any window size.
 
 ## Phases
 
-1. **Camera and hand landmarks** *(current)* — mirrored webcam feed, live 21-point glowing hand skeleton, fingertip reticle, FPS/status HUD, clear camera/model error states with Retry.
-2. Drawing and gestures *(next)*
-3. Grab, erase, undo and side panel
+1. Camera and hand landmarks *(done)*
+2. **Drawing and gestures (two-hand)** *(current)* — independent two-hand drawing, per-hand colours/HUD modes, smoothing, debouncing, `C` to clear.
+3. Grab, erase, undo and side panel *(next)*
 4. Save as PNG (dark background or camera frame)
 5. Shape snapping (toggleable, undo restores rough stroke)
 6. Air-writing game (60s round, best score in `localStorage`)
 
 ## Project structure
 
-- `index.html` — page layout, mirrored `<video>`, overlay `<canvas>`, HUD and error card
+- `index.html` — page layout, mirrored `<video>`, stroke + landmark `<canvas>` layers, HUD and error card
 - `styles.css` — dark neon UI styling
-- `js/config.js` — pinned CDN URLs, model URL, hand skeleton topology
+- `js/config.js` — pinned CDN URLs, model URL, two-hand palette, tuning thresholds
 - `js/camera.js` — `getUserMedia` wrapper with user-friendly error messages
-- `js/handTracker.js` — MediaPipe `HandLandmarker` loader (GPU with CPU fallback) and `detectForVideo` wrapper
-- `js/landmarkView.js` — `object-fit: cover` coordinate mapping and glowing skeleton renderer
-- `js/main.js` — app startup, animation loop, HUD updates, cleanup
+- `js/handTracker.js` — MediaPipe `HandLandmarker` loader (GPU with CPU fallback) and multi-hand detection
+- `js/handIdentity.js` — stable 2-hand slot assignment via handedness + nearest wrist distance
+- `js/gestures.js` — scale-invariant pose classifier, `getHandScale`, and per-hand frame-hold debouncer
+- `js/smoothing.js` — velocity-aware EMA fingertip smoother
+- `js/strokeStore.js` — structured stroke data store supporting concurrent active strokes per hand
+- `js/strokeView.js` — neon glowing quadratic Bézier stroke renderer
+- `js/landmarkView.js` — `object-fit: cover` coordinate mapping and per-hand skeleton renderer
+- `js/main.js` — app startup, independent two-hand loop, `C` clear hotkey, HUD updates
