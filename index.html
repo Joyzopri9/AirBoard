@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AirBoard — Hand Gesture Drawing</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <section class="stage" id="stage" aria-label="Webcam and drawing stage">
+        <video
+          id="webcam"
+          class="webcam"
+          autoplay
+          playsinline
+          muted
+        ></video>
+        <canvas id="landmark-canvas" class="overlay-canvas"></canvas>
+
+        <header class="hud-top">
+          <div class="brand">
+            <span class="brand-dot" aria-hidden="true"></span>
+            <span class="brand-name">AirBoard</span>
+            <span class="brand-phase">Phase 1</span>
+          </div>
+
+          <div class="status-group" role="status" aria-live="polite">
+            <span class="pill" id="mode-pill">IDLE</span>
+            <span class="pill pill-muted" id="hand-pill">No hand</span>
+            <span class="pill pill-muted" id="fps-pill">-- fps</span>
+          </div>
+        </header>
+
+        <div class="hud-bottom">
+          <div class="status-line" id="status-line">
+            <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+            <span id="status-text">Initializing…</span>
+          </div>
+          <span class="delegate-badge" id="delegate-badge" hidden></span>
+        </div>
+
+        <div class="overlay-card" id="status-card">
+          <h1 class="card-title" id="card-title">Starting AirBoard</h1>
+          <p class="card-message" id="card-message">
+            Requesting camera access and loading the MediaPipe hand-tracking model…
+          </p>
+          <p class="card-hint" id="card-hint" hidden></p>
+          <div class="card-actions">
+            <button type="button" class="btn btn-primary" id="retry-btn" hidden>
+              Try again
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="./js/main.js"></script>
+  </body>
+</html>
