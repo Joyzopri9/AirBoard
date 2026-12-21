@@ -60,9 +60,72 @@ export function resizeCanvasToDisplaySize(canvas) {
   return { width, height, dpr };
 }
 
+function drawEraserOverlay(ctx, hand, rect) {
+  if (!hand.eraserCenter) return;
+  if (hand.mode !== MODE.PALM && hand.mode !== MODE.ERASE) return;
+
+  const center = mapMirroredPointToCanvas(hand.eraserCenter, rect);
+  const radiusPx = hand.eraseRadiusNorm * Math.min(rect.drawW, rect.drawH);
+
+  ctx.save();
+  if (hand.mode === MODE.PALM) {
+    // Subtle preview ring + glowing 0.5 s hold-still progress arc
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, radiusPx, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255, 190, 59, 0.35)";
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([6, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const progress = Math.max(0, Math.min(1, hand.eraseProgress || 0));
+    if (progress > 0) {
+      ctx.beginPath();
+      ctx.arc(
+        center.x,
+        center.y,
+        radiusPx,
+        -Math.PI / 2,
+        -Math.PI / 2 + Math.PI * 2 * progress
+      );
+      ctx.strokeStyle = "#ffbe3b";
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = "round";
+      ctx.shadowColor = "#ffbe3b";
+      ctx.shadowBlur = 12;
+      ctx.stroke();
+    }
+
+    ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffe08a";
+    ctx.shadowBlur = 0;
+    ctx.fillText("HOLD TO ERASE", center.x, center.y - radiusPx - 8);
+  } else {
+    // Active eraser circle
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, radiusPx, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 77, 109, 0.16)";
+    ctx.fill();
+    ctx.strokeStyle = "#ff4d6d";
+    ctx.lineWidth = 3;
+    ctx.shadowColor = "#ff4d6d";
+    ctx.shadowBlur = 16;
+    ctx.stroke();
+
+    ctx.font = "700 11px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ff9fb0";
+    ctx.shadowBlur = 0;
+    ctx.fillText("ERASING", center.x, center.y - radiusPx - 8);
+  }
+  ctx.restore();
+}
+
 function drawSingleHand(ctx, hand, rect, showDebug) {
-  const { landmarks, color, mode, cursorPoint, labelShort } = hand;
+  const { landmarks, color, mode, cursorPoint, grabPoint, labelShort } = hand;
   const isDrawing = mode === MODE.DRAW;
+  const isGrabbing = mode === MODE.GRAB;
   const points = landmarks.map((lm) => mapLandmarkToCanvas(lm, rect));
 
   ctx.save();
@@ -70,11 +133,11 @@ function drawSingleHand(ctx, hand, rect, showDebug) {
   ctx.lineJoin = "round";
 
   // Skeleton bones
-  ctx.globalAlpha = isDrawing ? 0.9 : 0.62;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = isDrawing ? 2.6 : 2;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = isDrawing ? 10 : 5;
+  ctx.globalAlpha = isDrawing || isGrabbing ? 0.9 : 0.58;
+  ctx.strokeStyle = isGrabbing ? "#ffe047" : color;
+  ctx.lineWidth = isDrawing || isGrabbing ? 2.6 : 2;
+  ctx.shadowColor = isGrabbing ? "#ffe047" : color;
+  ctx.shadowBlur = isDrawing || isGrabbing ? 10 : 5;
 
   ctx.beginPath();
   for (const [startIdx, endIdx] of HAND_CONNECTIONS) {
@@ -102,26 +165,44 @@ function drawSingleHand(ctx, hand, rect, showDebug) {
     ctx.fill();
   }
 
-  // Smoothed index fingertip reticle
+  // Active cursor reticle (index tip when drawing/idle, pinch midpoint when grabbing)
   ctx.globalAlpha = 1;
-  const tip = cursorPoint
-    ? mapMirroredPointToCanvas(cursorPoint, rect)
-    : points[LANDMARK.INDEX_TIP];
-
-  ctx.beginPath();
-  ctx.arc(tip.x, tip.y, isDrawing ? 11 : 13, 0, Math.PI * 2);
-  ctx.strokeStyle = isDrawing ? "#ffffff" : color;
-  ctx.lineWidth = isDrawing ? 2.5 : 2;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = isDrawing ? 16 : 9;
-  ctx.stroke();
-
-  if (isDrawing) {
+  if (isGrabbing && grabPoint) {
+    const gp = mapMirroredPointToCanvas(grabPoint, rect);
     ctx.beginPath();
-    ctx.arc(tip.x, tip.y, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = color;
+    ctx.arc(gp.x, gp.y, 14, 0, Math.PI * 2);
+    ctx.strokeStyle = "#ffe047";
+    ctx.lineWidth = 3;
+    ctx.shadowColor = "#ffe047";
+    ctx.shadowBlur = 16;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(gp.x, gp.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
     ctx.fill();
+  } else {
+    const tip = cursorPoint
+      ? mapMirroredPointToCanvas(cursorPoint, rect)
+      : points[LANDMARK.INDEX_TIP];
+
+    ctx.beginPath();
+    ctx.arc(tip.x, tip.y, isDrawing ? 11 : 13, 0, Math.PI * 2);
+    ctx.strokeStyle = isDrawing ? "#ffffff" : color;
+    ctx.lineWidth = isDrawing ? 2.5 : 2;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = isDrawing ? 16 : 9;
+    ctx.stroke();
+
+    if (isDrawing) {
+      ctx.beginPath();
+      ctx.arc(tip.x, tip.y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
   }
+
+  drawEraserOverlay(ctx, hand, rect);
 
   if (showDebug && labelShort) {
     const wrist = points[LANDMARK.WRIST];

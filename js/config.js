@@ -21,6 +21,8 @@ export const CONFIG = {
   },
   stroke: {
     defaultSize: 6,
+    minSize: 2,
+    maxSize: 24,
     minPointDistancePx: 2.5,
     bridgeWindowMs: 150,
     bridgeMaxDistNorm: 0.1,
@@ -30,18 +32,33 @@ export const CONFIG = {
   gesture: {
     enterHoldFrames: 3,
     exitHoldFrames: 4,
-    // Start thresholds (stricter to avoid accidental strokes)
+    grabEnterFrames: 2,
+    grabExitFrames: 3,
+    // Index-up thresholds with hysteresis
     indexStartPipDeg: 140,
     indexStartExtRatio: 1.18,
     indexStartMcpDistScale: 0.65,
     otherStartMaxPipDeg: 148,
     otherStartMaxExtRatio: 1.16,
-    // Stop thresholds (more forgiving so tilting/moving doesn't break strokes)
     indexStopPipDeg: 118,
     indexStopExtRatio: 1.06,
     indexStopMcpDistScale: 0.5,
     otherStopMaxPipDeg: 162,
     otherStopMaxExtRatio: 1.25,
+    // Pinch thresholds scaled by hand size (hysteresis)
+    pinchStartRatio: 0.42,
+    pinchStopRatio: 0.56,
+    // Open palm thresholds
+    palmStartPipDeg: 145,
+    palmStartExtRatio: 1.14,
+    palmStopPipDeg: 130,
+    palmStopExtRatio: 1.08,
+  },
+  tools: {
+    grabHitRadiusNorm: 0.045,
+    eraseHoldMs: 500,
+    eraseStillToleranceNorm: 0.045,
+    eraseRadiusNorm: 0.065,
   },
   smoothing: {
     minCutoff: 1.4,
@@ -56,6 +73,17 @@ export const CONFIG = {
     velocitySmoothing: 0.45,
   },
 };
+
+export const PALETTE = [
+  { name: "Neon Cyan", hex: "#22f3ff" },
+  { name: "Neon Magenta", hex: "#ff44e3" },
+  { name: "Electric Green", hex: "#38f59f" },
+  { name: "Solar Yellow", hex: "#ffe047" },
+  { name: "Neon Orange", hex: "#ff7b29" },
+  { name: "Pulse Violet", hex: "#a26bff" },
+  { name: "Coral Red", hex: "#ff4d6d" },
+  { name: "Ice White", hex: "#eef6ff" },
+];
 
 export const HAND_COLORS = [
   { id: 0, label: "Hand 1", short: "H1", color: "#22f3ff", preferredLabel: "Right" },

@@ -3,6 +3,9 @@ import { CONFIG, LANDMARK } from "./config.js";
 export const MODE = {
   IDLE: "IDLE",
   DRAW: "DRAW",
+  GRAB: "GRAB",
+  PALM: "PALM",
+  ERASE: "ERASE",
 };
 
 function dist(a, b) {
@@ -26,10 +29,42 @@ export function jointAngleDeg(a, b, c) {
 
 /**
  * Hand size reference (wrist to middle-finger MCP) used to scale
- * distance thresholds across camera depths.
+ * distance thresholds (pinch, index extension, etc.) across camera depths.
  */
 export function getHandScale(landmarks) {
   return Math.max(dist(landmarks[LANDMARK.WRIST], landmarks[LANDMARK.MIDDLE_MCP]), 0.001);
+}
+
+export function getPinchRatio(landmarks) {
+  const scale = getHandScale(landmarks);
+  return dist(landmarks[LANDMARK.THUMB_TIP], landmarks[LANDMARK.INDEX_TIP]) / scale;
+}
+
+export function getPinchMidpointMirrored(landmarks) {
+  const t = landmarks[LANDMARK.THUMB_TIP];
+  const i = landmarks[LANDMARK.INDEX_TIP];
+  return {
+    x: 1 - (t.x + i.x) * 0.5,
+    y: (t.y + i.y) * 0.5,
+  };
+}
+
+export function getPalmCenterMirrored(landmarks) {
+  const indices = [
+    LANDMARK.WRIST,
+    LANDMARK.INDEX_MCP,
+    LANDMARK.MIDDLE_MCP,
+    LANDMARK.RING_MCP,
+    LANDMARK.PINKY_MCP,
+  ];
+  let sumX = 0;
+  let sumY = 0;
+  for (const idx of indices) {
+    sumX += landmarks[idx].x;
+    sumY += landmarks[idx].y;
+  }
+  const n = indices.length;
+  return { x: 1 - sumX / n, y: sumY / n };
 }
 
 export function getFingerMetrics(landmarks, mcpIdx, pipIdx, dipIdx, tipIdx) {
@@ -51,8 +86,11 @@ export function getFingerMetrics(landmarks, mcpIdx, pipIdx, dipIdx, tipIdx) {
 }
 
 /**
- * Classifies "only index finger up" using joint angles + hand-size-normalized
- * distances with hysteresis (separate start vs stop thresholds).
+ * Classifies one hand's pose with hysteresis and hand-size scaling:
+ * - Thumb + index pinched -> GRAB
+ * - Open palm (4 fingers extended) -> PALM (becomes ERASE after 0.5 s still)
+ * - Only index finger up -> DRAW
+ * - Anything else -> IDLE
  */
 export function classifyGesture(landmarks, currentMode = MODE.IDLE) {
   if (!landmarks || landmarks.length < 21) {
@@ -60,6 +98,7 @@ export function classifyGesture(landmarks, currentMode = MODE.IDLE) {
   }
 
   const g = CONFIG.gesture;
+  const pinchRatio = getPinchRatio(landmarks);
   const index = getFingerMetrics(
     landmarks,
     LANDMARK.INDEX_MCP,
@@ -89,8 +128,28 @@ export function classifyGesture(landmarks, currentMode = MODE.IDLE) {
     LANDMARK.PINKY_TIP
   );
 
-  const isContinuingDraw = currentMode === MODE.DRAW;
+  const metrics = { index, middle, ring, pinky, pinchRatio };
 
+  // 1. Pinch -> GRAB (checked first since index can remain fairly straight)
+  const pinchThreshold =
+    currentMode === MODE.GRAB ? g.pinchStopRatio : g.pinchStartRatio;
+  if (pinchRatio <= pinchThreshold) {
+    return { mode: MODE.GRAB, metrics };
+  }
+
+  // 2. Open palm -> PALM (charges ERASE when held still for 0.5 s)
+  const isPalmActive = currentMode === MODE.PALM || currentMode === MODE.ERASE;
+  const minPalmAngle = isPalmActive ? g.palmStopPipDeg : g.palmStartPipDeg;
+  const minPalmExt = isPalmActive ? g.palmStopExtRatio : g.palmStartExtRatio;
+  const allFourExtended = [index, middle, ring, pinky].every(
+    (f) => f.pipAngle >= minPalmAngle && f.extRatio >= minPalmExt
+  );
+  if (allFourExtended) {
+    return { mode: MODE.PALM, metrics };
+  }
+
+  // 3. Only index finger up -> DRAW (with hysteresis)
+  const isContinuingDraw = currentMode === MODE.DRAW;
   const indexUp = isContinuingDraw
     ? index.pipAngle >= g.indexStopPipDeg &&
       index.extRatio >= g.indexStopExtRatio &&
@@ -101,11 +160,13 @@ export function classifyGesture(landmarks, currentMode = MODE.IDLE) {
 
   const maxOtherAngle = isContinuingDraw ? g.otherStopMaxPipDeg : g.otherStartMaxPipDeg;
   const maxOtherExt = isContinuingDraw ? g.otherStopMaxExtRatio : g.otherStartMaxExtRatio;
-
   const othersNotExtended = [middle, ring, pinky].every(
     (f) => f.pipAngle < maxOtherAngle || f.extRatio < maxOtherExt
   );
 
-  const mode = indexUp && othersNotExtended ? MODE.DRAW : MODE.IDLE;
-  return { mode, metrics: { index, middle, ring, pinky } };
+  if (indexUp && othersNotExtended) {
+    return { mode: MODE.DRAW, metrics };
+  }
+
+  return { mode: MODE.IDLE, metrics };
 }

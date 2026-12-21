@@ -24,7 +24,7 @@
           <div class="brand">
             <span class="brand-dot" aria-hidden="true"></span>
             <span class="brand-name">AirBoard</span>
-            <span class="brand-phase">Phase 2 (Fixed)</span>
+            <span class="brand-phase">Phase 3</span>
           </div>
 
           <div class="status-group" role="status" aria-live="polite">
@@ -55,7 +55,7 @@
           </div>
           <div class="hud-right">
             <span class="hint-badge">
-              Index up: draw · <kbd>C</kbd> clear · <kbd>D</kbd> debug
+              <kbd>Ctrl+Z</kbd> undo · <kbd>C</kbd> clear · <kbd>D</kbd> debug
             </span>
             <span class="delegate-badge" id="delegate-badge" hidden></span>
           </div>
@@ -74,6 +74,64 @@
           </div>
         </div>
       </section>
+
+      <aside class="side-panel" aria-label="Drawing controls">
+        <section class="panel-section">
+          <div class="panel-label-row">
+            <h2 class="panel-title">Colours</h2>
+            <div class="target-toggle" role="group" aria-label="Colour target hand">
+              <button type="button" class="target-btn is-active" data-target="0">H1</button>
+              <button type="button" class="target-btn" data-target="1">H2</button>
+              <button type="button" class="target-btn" data-target="both">Both</button>
+            </div>
+          </div>
+          <div class="swatch-grid" id="swatch-grid"></div>
+        </section>
+
+        <section class="panel-section">
+          <div class="panel-label-row">
+            <h2 class="panel-title">Brush size</h2>
+            <span class="size-value" id="size-value">6 px</span>
+          </div>
+          <div class="size-preview-row">
+            <input
+              type="range"
+              id="brush-size"
+              class="range-input"
+              min="2"
+              max="24"
+              step="1"
+              value="6"
+              aria-label="Brush size in pixels"
+            />
+            <span class="size-dot-wrap" aria-hidden="true">
+              <span class="size-dot" id="size-dot"></span>
+            </span>
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <h2 class="panel-title">Actions</h2>
+          <div class="action-buttons">
+            <button type="button" class="btn btn-block" id="undo-btn" disabled>
+              Undo <span class="btn-key">Ctrl+Z</span>
+            </button>
+            <button type="button" class="btn btn-block btn-danger" id="clear-btn">
+              Clear <span class="btn-key">C</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="panel-section panel-legend">
+          <h2 class="panel-title">Gestures</h2>
+          <ul class="legend-list">
+            <li><span class="legend-dot legend-draw"></span>Index up — Draw</li>
+            <li><span class="legend-dot legend-grab"></span>Pinch — Grab &amp; move</li>
+            <li><span class="legend-dot legend-erase"></span>Open palm (0.5 s) — Erase</li>
+            <li><span class="legend-dot legend-idle"></span>Other pose — Idle</li>
+          </ul>
+        </section>
+      </aside>
     </main>
 
     <script type="module" src="./js/main.js"></script>

@@ -4,7 +4,7 @@ import {
   resizeCanvasToDisplaySize,
 } from "./landmarkView.js";
 
-function drawNeonStroke(ctx, stroke, rect) {
+function drawNeonStroke(ctx, stroke, rect, isGrabbed = false) {
   const pts = stroke.points;
   if (!pts || pts.length === 0) return;
 
@@ -16,7 +16,7 @@ function drawNeonStroke(ctx, stroke, rect) {
     ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
     ctx.fillStyle = stroke.color;
     ctx.shadowColor = stroke.color;
-    ctx.shadowBlur = stroke.size * 2.8;
+    ctx.shadowBlur = stroke.size * (isGrabbed ? 3.8 : 2.8);
     ctx.fill();
 
     ctx.beginPath();
@@ -40,6 +40,15 @@ function drawNeonStroke(ctx, stroke, rect) {
   const last = mapped[mapped.length - 1];
   ctx.lineTo(last.x, last.y);
 
+  // Subtle selection halo while grabbed
+  if (isGrabbed) {
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+    ctx.lineWidth = stroke.size + 8;
+    ctx.shadowColor = "#ffffff";
+    ctx.shadowBlur = 16;
+    ctx.stroke();
+  }
+
   // Outer neon glow pass
   ctx.strokeStyle = stroke.color;
   ctx.lineWidth = stroke.size;
@@ -54,7 +63,7 @@ function drawNeonStroke(ctx, stroke, rect) {
   ctx.stroke();
 }
 
-export function renderStrokes(ctx, strokes, videoEl, canvas) {
+export function renderStrokes(ctx, strokes, videoEl, canvas, options = {}) {
   const { width, height, dpr } = resizeCanvasToDisplaySize(canvas);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
@@ -69,13 +78,15 @@ export function renderStrokes(ctx, strokes, videoEl, canvas) {
     width,
     height
   );
+  const grabbedIds = options.grabbedIds ?? null;
 
   ctx.save();
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
   for (const stroke of strokes) {
-    drawNeonStroke(ctx, stroke, rect);
+    const isGrabbed = Boolean(grabbedIds && grabbedIds.has(stroke.id));
+    drawNeonStroke(ctx, stroke, rect, isGrabbed);
   }
 
   ctx.restore();
